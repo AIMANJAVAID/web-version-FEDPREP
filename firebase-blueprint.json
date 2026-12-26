@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated learner profile and Android-to-Web sync preferences (strictly owner-readable due to PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "examTrack": { "type": "string", "enum": ["FBISE_MATRIC", "FBISE_HSSC", "CSS_PMS", "FPSC_NTS", "MDCAT_ECAT"] },
+        "targetExamDate": { "type": "string", "maxLength": 32 },
+        "dailyGoalMinutes": { "type": "number" },
+        "tutorLanguage": { "type": "string", "enum": ["english", "roman_urdu", "urdu"] },
+        "themePreference": { "type": "string", "enum": ["light", "dark", "system"] },
+        "studyStreak": { "type": "number" },
+        "totalStudyMinutes": { "type": "number" },
+        "totalQuestionsAnswered": { "type": "number" },
+        "lastActiveDate": { "type": "string", "maxLength": 32 },
+        "starterSeeded": { "type": "boolean" },
+        "lastDevice": { "type": "string", "enum": ["web", "android"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "photoURL",
+        "examTrack",
+        "targetExamDate",
+        "dailyGoalMinutes",
+        "tutorLanguage",
+        "themePreference",
+        "studyStreak",
+        "totalStudyMinutes",
+        "totalQuestionsAnswered",
+        "lastActiveDate",
+        "starterSeeded",
+        "lastDevice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TutorSession": {
+      "title": "TutorSession",
+      "description": "AI Tutor conversation metadata synced between Android and Web.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "mode": { "type": "string", "enum": ["tutor", "grader"] },
+        "messageCount": { "type": "number" },
+        "lastMessagePreview": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "subject", "mode", "messageCount", "lastMessagePreview", "createdAt", "updatedAt"]
+    },
+    "TutorMessage": {
+      "title": "TutorMessage",
+      "description": "Single message inside an AI Tutor session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "hasAttachment": { "type": "boolean" },
+        "device": { "type": "string", "enum": ["web", "android"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "sessionId", "role", "content", "hasAttachment", "device", "createdAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Completed mock quiz or past-paper practice attempt.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "examTrack": { "type": "string", "enum": ["FBISE_MATRIC", "FBISE_HSSC", "CSS_PMS", "FPSC_NTS", "MDCAT_ECAT"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "totalQuestions": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "accuracyPercent": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "questions": { "type": "array" },
+        "selectedAnswers": { "type": "array" },
+        "source": { "type": "string", "enum": ["ai", "practice"] },
+        "device": { "type": "string", "enum": ["web", "android"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "examTrack",
+        "subject",
+        "topic",
+        "difficulty",
+        "totalQuestions",
+        "correctCount",
+        "accuracyPercent",
+        "durationSeconds",
+        "questions",
+        "selectedAnswers",
+        "source",
+        "device",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FlashcardDeck": {
+      "title": "FlashcardDeck",
+      "description": "Deck of spaced-repetition flashcards grouped by subject.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "cardCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "subject", "description", "cardCount", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Individual spaced-repetition flashcard with SM-2 scheduling state.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deckId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "front": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "back": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "hint": { "type": "string", "maxLength": 400 },
+        "repetitions": { "type": "number" },
+        "intervalDays": { "type": "number" },
+        "easeFactor": { "type": "number" },
+        "nextReviewAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "deckId",
+        "front",
+        "back",
+        "hint",
+        "repetitions",
+        "intervalDays",
+        "easeFactor",
+        "nextReviewAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Saved textbook note, formula sheet, or bookmarked AI answer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 15000 },
+        "tags": { "type": "array" },
+        "pinned": { "type": "boolean" },
+        "device": { "type": "string", "enum": ["web", "android"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "subject", "content", "tags", "pinned", "device", "createdAt", "updatedAt"]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "Scheduled study planner task synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "durationMinutes": { "type": "number" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "completed": { "type": "boolean" },
+        "device": { "type": "string", "enum": ["web", "android"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "subject", "dueDate", "durationMinutes", "priority", "completed", "device", "createdAt", "updatedAt"]
+    },
+    "GradedSubmission": {
+      "title": "GradedSubmission",
+      "description": "AI-graded subjective exam answer with rubric breakdown.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "questionPrompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "studentAnswer": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "maxMarks": { "type": "number" },
+        "awardedMarks": { "type": "number" },
+        "feedbackSummary": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "strengths": { "type": "array" },
+        "improvements": { "type": "array" },
+        "modelAnswer": { "type": "string", "minLength": 1, "maxLength": 6000 },
+        "device": { "type": "string", "enum": ["web", "android"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "subject",
+        "questionPrompt",
+        "studentAnswer",
+        "maxMarks",
+        "awardedMarks",
+        "feedbackSummary",
+        "strengths",
+        "improvements",
+        "modelAnswer",
+        "device",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile document storing preferences, streak metrics, and email PII (owner-only)."
+    },
+    "/users/{userId}/tutorSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TutorSession" },
+      "description": "AI Tutor conversation metadata belonging to a user."
+    },
+    "/users/{userId}/tutorSessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TutorMessage" },
+      "description": "Ordered chat messages inside a user's AI Tutor session."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Completed mock quiz attempts and question reviews."
+    },
+    "/users/{userId}/flashcardDecks/{deckId}": {
+      "schema": { "$ref": "#/entities/FlashcardDeck" },
+      "description": "Flashcard decks created manually or generated by AI."
+    },
+    "/users/{userId}/flashcardDecks/{deckId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "Spaced-repetition flashcards within a deck."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Saved study notes and formula bookmarks."
+    },
+    "/users/{userId}/studyTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "Scheduled daily study tasks."
+    },
+    "/users/{userId}/gradedSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/GradedSubmission" },
+      "description": "Subjective answer grading results and model answers."
+    }
+  }
+}

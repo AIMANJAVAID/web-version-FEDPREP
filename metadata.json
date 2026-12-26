@@ -1,0 +1,6 @@
+{
+  "name": "FEDPREP AI",
+  "description": "AI-powered Federal Board and competitive exam preparation web app with tutor chat, mock quizzes, answer grading, spaced-repetition flashcards, study planner, and Android-to-Web sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,408 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isVerified() && request.auth.uid == userId; }
+
+    function isExamTrack(v) {
+      return v is string && v in ['FBISE_MATRIC', 'FBISE_HSSC', 'CSS_PMS', 'FPSC_NTS', 'MDCAT_ECAT'];
+    }
+    function isDevice(v) {
+      return v is string && v in ['web', 'android'];
+    }
+    function isValidTags(tags) {
+      return tags is list && tags.size() <= 8 && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 40));
+    }
+    function isValidStringList(items, maxItems, maxItemLen) {
+      return items is list && items.size() <= maxItems && (items.size() == 0 || (items[0] is string && items[0].size() <= maxItemLen));
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && isExamTrack(data.examTrack)
+        && data.targetExamDate is string && data.targetExamDate.size() <= 32
+        && data.dailyGoalMinutes is number && data.dailyGoalMinutes >= 10 && data.dailyGoalMinutes <= 600
+        && data.tutorLanguage is string && data.tutorLanguage in ['english', 'roman_urdu', 'urdu']
+        && data.themePreference is string && data.themePreference in ['light', 'dark', 'system']
+        && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 3650
+        && data.totalStudyMinutes is number && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 1000000
+        && data.totalQuestionsAnswered is number && data.totalQuestionsAnswered >= 0 && data.totalQuestionsAnswered <= 1000000
+        && data.lastActiveDate is string && data.lastActiveDate.size() <= 32
+        && data.starterSeeded is bool
+        && isDevice(data.lastDevice)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTutorSession(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.mode is string && data.mode in ['tutor', 'grader']
+        && data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 500
+        && data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTutorMessage(data, userId, sessionId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.sessionId is string && data.sessionId == sessionId && isValidId(data.sessionId)
+        && data.role is string && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 12000
+        && data.hasAttachment is bool
+        && isDevice(data.device)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isExamTrack(data.examTrack)
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120
+        && data.difficulty is string && data.difficulty in ['easy', 'medium', 'hard']
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 25
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= data.totalQuestions
+        && data.accuracyPercent is number && data.accuracyPercent >= 0 && data.accuracyPercent <= 100
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 14400
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 25
+        && data.questions[0] is map
+        && data.selectedAnswers is list && data.selectedAnswers.size() >= 1 && data.selectedAnswers.size() <= 25
+        && data.selectedAnswers[0] is number
+        && data.source is string && data.source in ['ai', 'practice']
+        && isDevice(data.device)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcardDeck(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && data.cardCount is number && data.cardCount >= 0 && data.cardCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcard(data, userId, deckId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.deckId is string && data.deckId == deckId && isValidId(data.deckId)
+        && data.front is string && data.front.size() >= 1 && data.front.size() <= 800
+        && data.back is string && data.back.size() >= 1 && data.back.size() <= 2000
+        && data.hint is string && data.hint.size() <= 400
+        && data.repetitions is number && data.repetitions >= 0 && data.repetitions <= 1000
+        && data.intervalDays is number && data.intervalDays >= 0 && data.intervalDays <= 3650
+        && data.easeFactor is number && data.easeFactor >= 1.3 && data.easeFactor <= 4.0
+        && data.nextReviewAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyNote(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 15000
+        && isValidTags(data.tags)
+        && data.pinned is bool
+        && isDevice(data.device)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyTask(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.dueDate is string && data.dueDate.size() <= 32
+        && data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 480
+        && data.priority is string && data.priority in ['low', 'medium', 'high']
+        && data.completed is bool
+        && isDevice(data.device)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGradedSubmission(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.questionPrompt is string && data.questionPrompt.size() >= 1 && data.questionPrompt.size() <= 2000
+        && data.studentAnswer is string && data.studentAnswer.size() >= 1 && data.studentAnswer.size() <= 8000
+        && data.maxMarks is number && data.maxMarks >= 1 && data.maxMarks <= 100
+        && data.awardedMarks is number && data.awardedMarks >= 0 && data.awardedMarks <= data.maxMarks
+        && data.feedbackSummary is string && data.feedbackSummary.size() >= 1 && data.feedbackSummary.size() <= 3000
+        && isValidStringList(data.strengths, 10, 400)
+        && isValidStringList(data.improvements, 10, 400)
+        && data.modelAnswer is string && data.modelAnswer.size() >= 1 && data.modelAnswer.size() <= 6000
+        && isDevice(data.device)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // /users/{userId} — private PII profile (owner-only, listing forbidden)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll([
+          'ownerId', 'displayName', 'email', 'photoURL', 'examTrack', 'targetExamDate',
+          'dailyGoalMinutes', 'tutorLanguage', 'themePreference', 'studyStreak',
+          'totalStudyMinutes', 'totalQuestionsAnswered', 'lastActiveDate',
+          'starterSeeded', 'lastDevice', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'photoURL', 'examTrack', 'targetExamDate',
+          'dailyGoalMinutes', 'tutorLanguage', 'themePreference', 'studyStreak',
+          'totalStudyMinutes', 'totalQuestionsAnswered', 'lastActiveDate',
+          'starterSeeded', 'lastDevice', 'createdAt', 'updatedAt'
+        ])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'examTrack', 'targetExamDate',
+            'dailyGoalMinutes', 'tutorLanguage', 'themePreference', 'lastDevice', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'studyStreak', 'totalStudyMinutes', 'totalQuestionsAnswered',
+            'lastActiveDate', 'starterSeeded', 'lastDevice', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      // /users/{userId}/tutorSessions/{sessionId}
+      match /tutorSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'subject', 'mode', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'mode', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'])
+          && isValidTutorSession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidTutorSession(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'messageCount', 'lastMessagePreview', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+
+        // /users/{userId}/tutorSessions/{sessionId}/messages/{messageId}
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(sessionId) && isValidId(messageId) && isOwner(userId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && incoming().keys().hasAll(['ownerId', 'sessionId', 'role', 'content', 'hasAttachment', 'device', 'createdAt'])
+            && incoming().keys().hasOnly(['ownerId', 'sessionId', 'role', 'content', 'hasAttachment', 'device', 'createdAt'])
+            && isValidTutorMessage(incoming(), userId, sessionId)
+            && incoming().createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/tutorSessions/$(sessionId));
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(sessionId) && isValidId(messageId) && isOwner(userId);
+        }
+      }
+
+      // /users/{userId}/quizAttempts/{attemptId}
+      match /quizAttempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'examTrack', 'subject', 'topic', 'difficulty',
+            'totalQuestions', 'correctCount', 'accuracyPercent', 'durationSeconds',
+            'questions', 'selectedAnswers', 'source', 'device', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'examTrack', 'subject', 'topic', 'difficulty',
+            'totalQuestions', 'correctCount', 'accuracyPercent', 'durationSeconds',
+            'questions', 'selectedAnswers', 'source', 'device', 'createdAt', 'updatedAt'
+          ])
+          && isValidQuizAttempt(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+      }
+
+      // /users/{userId}/flashcardDecks/{deckId}
+      match /flashcardDecks/{deckId} {
+        allow get: if isValidId(userId) && isValidId(deckId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(deckId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'subject', 'description', 'cardCount', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'description', 'cardCount', 'createdAt', 'updatedAt'])
+          && isValidFlashcardDeck(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(deckId)
+          && isOwner(userId)
+          && isValidFlashcardDeck(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'description', 'cardCount', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(deckId) && isOwner(userId);
+
+        // /users/{userId}/flashcardDecks/{deckId}/cards/{cardId}
+        match /cards/{cardId} {
+          allow get: if isValidId(userId) && isValidId(deckId) && isValidId(cardId) && isOwner(userId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(deckId)
+            && isValidId(cardId)
+            && isOwner(userId)
+            && incoming().keys().hasAll([
+              'ownerId', 'deckId', 'front', 'back', 'hint',
+              'repetitions', 'intervalDays', 'easeFactor', 'nextReviewAt', 'createdAt', 'updatedAt'
+            ])
+            && incoming().keys().hasOnly([
+              'ownerId', 'deckId', 'front', 'back', 'hint',
+              'repetitions', 'intervalDays', 'easeFactor', 'nextReviewAt', 'createdAt', 'updatedAt'
+            ])
+            && isValidFlashcard(incoming(), userId, deckId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/flashcardDecks/$(deckId));
+          allow update: if isValidId(userId)
+            && isValidId(deckId)
+            && isValidId(cardId)
+            && isOwner(userId)
+            && isValidFlashcard(incoming(), userId, deckId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().deckId == existing().deckId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['front', 'back', 'hint', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['repetitions', 'intervalDays', 'easeFactor', 'nextReviewAt', 'updatedAt'])
+            );
+          allow delete: if isValidId(userId) && isValidId(deckId) && isValidId(cardId) && isOwner(userId);
+        }
+      }
+
+      // /users/{userId}/notes/{noteId}
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'subject', 'content', 'tags', 'pinned', 'device', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'content', 'tags', 'pinned', 'device', 'createdAt', 'updatedAt'])
+          && isValidStudyNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidStudyNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'content', 'tags', 'pinned', 'device', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'device', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+
+      // /users/{userId}/studyTasks/{taskId}
+      match /studyTasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(taskId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'subject', 'dueDate', 'durationMinutes', 'priority', 'completed', 'device', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'dueDate', 'durationMinutes', 'priority', 'completed', 'device', 'createdAt', 'updatedAt'])
+          && isValidStudyTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(taskId)
+          && isOwner(userId)
+          && isValidStudyTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'dueDate', 'durationMinutes', 'priority', 'completed', 'device', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'device', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      // /users/{userId}/gradedSubmissions/{submissionId}
+      match /gradedSubmissions/{submissionId} {
+        allow get: if isValidId(userId) && isValidId(submissionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(submissionId)
+          && isOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'subject', 'questionPrompt', 'studentAnswer', 'maxMarks',
+            'awardedMarks', 'feedbackSummary', 'strengths', 'improvements',
+            'modelAnswer', 'device', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'subject', 'questionPrompt', 'studentAnswer', 'maxMarks',
+            'awardedMarks', 'feedbackSummary', 'strengths', 'improvements',
+            'modelAnswer', 'device', 'createdAt', 'updatedAt'
+          ])
+          && isValidGradedSubmission(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(submissionId) && isOwner(userId);
+      }
+    }
+  }
+}
